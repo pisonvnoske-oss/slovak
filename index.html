@@ -104,11 +104,13 @@ function menu() {
     return tile(ic, name, `${tr("вивчено", "выучено")} ${known} ${tr("з", "из")} ${c.length}`, c.length ? known / c.length : 0, `data-card="${k}"`);
   };
   const groups = (id, list, one, count) => list.map(([uk, ru, keys], i) => `<details data-grp="${id}${i}" ${(S.open || ["t0", "d0"]).includes(id + i) ? "open" : ""}><summary>${tr(uk, ru)} <span class="mut">· ${count(keys)}</span></summary>${keys.map(one).join("")}</details>`).join("");
-  go(`<div class="hero"><h1>🇸🇰 Slovenčina</h1><p>${tr("Граматика і слова з твоїх уроків", "Грамматика и слова из твоих уроков")} · v13</p></div>
+  go(`<div class="hero"><h1>🇸🇰 Slovenčina</h1><p>${tr("Граматика і слова з твоїх уроків", "Грамматика и слова из твоих уроков")} · v14</p></div>
     <div class="lv">${[["uk", "Українська"], ["ru", "Русский"]].map(([k, n]) => `<button data-lang="${k}" lang="${k}" class="${S.lang === k ? "on" : ""}">${n}</button>`).join("")}</div>
     ${levelBar()}<h2>${tr("Граматика", "Грамматика")}</h2>${groups("t", D.topic_groups, topic, ks => D.questions.filter(q => ks.includes(q.t)).length + " " + tr("завдань", "заданий"))}<h2>Слова</h2>${groups("d", D.deck_groups, deck, ks => D.cards.filter(c => ks.includes(c.deck)).length + " " + tr("слів", "слов"))}
     <h2>${tr("Повторення", "Повторение")}</h2>${tile("🔀", tr("Усі вправи вперемішку", "Все упражнения вперемешку"), `${D.questions.length} ${tr("завдань", "заданий")}`, 0, 'data-quiz="all"')}
-    ${tile("🃏", tr("Усі слова вперемішку", "Все слова вперемешку"), `${D.cards.length} ${tr("слів", "слов")}`, 0, 'data-card="all"')}`);
+    ${tile("🃏", tr("Усі слова вперемішку", "Все слова вперемешку"), `${D.cards.length} ${tr("слів", "слов")}`, 0, 'data-card="all"')}
+    ${[["a1", "📗"], ["a2", "📘"]].map(([k, ic]) => { const c = D.cards.filter(x => inDeck(x, k)), known = c.filter(x => (S.cards[x.id] || {}).box >= 3).length;
+      return tile(ic, tr("Усі слова з книги ", "Все слова из книги ") + k.toUpperCase() + tr(" вперемішку", " вперемешку"), `${tr("вивчено", "выучено")} ${known} ${tr("з", "из")} ${c.length}`, known / c.length, `data-card="${k}"`); }).join("")}`);
 }
 function topicPage(k) {
   cur = () => topicPage(k);
@@ -127,10 +129,13 @@ function page(x, k) {
 }
 
 // ---- vocabulary: easy 3 options, medium 4, hard 3 look-alike Slovak words (Russian → Slovak) ----
+// "all", a whole book ("a1", "a2") or one deck
+const inDeck = (c, deck) => deck === "all" || c.deck === deck || c.deck.startsWith(deck + "_");
 function nextCard(deck) {
-  const pool = D.cards.filter(c => deck === "all" || c.deck === deck), t = now();
+  const pool = D.cards.filter(c => inDeck(c, deck)), t = now();
   const due = pool.filter(c => S.cards[c.id] && S.cards[c.id].due <= t).sort((a, b) => S.cards[a.id].due - S.cards[b.id].due);
-  return due[0] || pool.find(c => !S.cards[c.id]);
+  const fresh = pool.filter(c => !S.cards[c.id]);
+  return due[0] || fresh[D.decks[deck] ? 0 : Math.floor(Math.random() * fresh.length)]; // mixed sets: new words in random order
 }
 function card(deck) {
   cur = () => card(deck);
@@ -138,7 +143,7 @@ function card(deck) {
   if (!c) return go(`<div class="card">${tr("На сьогодні все повторено", "На сегодня всё повторено")} ✅</div>`, "menu");
   const lvl = S.level, rev = lvl === "hard", n = lvl === "easy" ? 2 : 4, key = rev ? "sk" : "tr";
   const other = x => x.sk !== c.sk && x.tr !== c.tr; // same translation = also a right answer
-  const same = D.cards.filter(x => other(x) && (deck === "all" || x.deck === c.deck));
+  const same = D.cards.filter(x => other(x) && (!D.decks[deck] || x.deck === c.deck));
   const all = D.cards.filter(other);
   const uniq = [...new Set((lvl === "easy" ? all : same.length >= n - 1 ? same : all).map(x => x[key]))];
   const wrong = lvl === "easy" ? farthest(c[key], uniq, 1) : rev ? closest(c[key], uniq, n - 1) : shuffle(uniq).slice(0, n - 1);
